@@ -1,36 +1,31 @@
 package com.app.todotahiana
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
 import com.app.todotahiana.list.Task
 import com.app.todotahiana.ui.theme.TodoTahianaTheme
+import kotlinx.serialization.Serializable
 
 class ComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,66 +33,67 @@ class ComposeActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             TodoTahianaTheme {
-                ListScreen()
+                App()
             }
         }
     }
 }
 
+@Serializable
+data object ListNavScreen : NavKey
+
+@Serializable
+data class DetailNavScreen(val task: Task) : NavKey
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListScreen() {
-    var items by remember {
-        mutableStateOf(
-            List(100) { index ->
-                Task(id = "id_$index", title = "Task $index")
-            }
-        )
-    }
+fun App() {
+    val context = LocalContext.current
+    // on créé notre historique de navigation avec la liste comme écran initial
+    val backStack = rememberNavBackStack(ListNavScreen)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(title = { Text("Mes tâches") })
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { /* TODO */ }) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Ajouter une tâche"
-                )
-            }
+            TopAppBar(
+                title = { Text("Mes tâches") },
+                actions = {
+                    IconButton(onClick = {
+                        val intent = Intent(context, MainActivity::class.java)
+                        context.startActivity(intent)
+                    }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "go to classic app"
+                        )
+                    }
+                }
+            )
         }
     ) { innerPadding ->
-        LazyColumn(
+        NavDisplay(
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(items) { task ->
-                Column {
-                    Text(
-                        text = task.title,
-                        fontSize = 18.sp,
-                        color = Color.Blue
+                .consumeWindowInsets(innerPadding),
+            backStack = backStack,
+            entryProvider = entryProvider {
+                entry<ListNavScreen> {
+                    ListScreen(
+                        onClickItem = { task ->
+                            // Pour naviguer vers l'écran détail, on l'ajoute à l'historique:
+                            backStack.add(DetailNavScreen(task))
+                        }
                     )
-                    Text(
-                        text = task.description,
-                        fontSize = 14.sp,
-                        color = Color.Gray
+                }
+                entry<DetailNavScreen> { key ->
+                    DetailScreen(
+                        task = key.task,
+                        onOkClick = {
+                            backStack.removeLastOrNull()
+                        }
                     )
                 }
             }
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun ListPreview() {
-    TodoTahianaTheme {
-        ListScreen()
+        )
     }
 }
