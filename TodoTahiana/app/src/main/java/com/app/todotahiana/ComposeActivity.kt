@@ -64,6 +64,7 @@ fun App(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     // on créé notre historique de navigation avec la liste comme écran initial
     val backStack = rememberNavBackStack(ListNavScreen)
+    val taskListViewModel: TaskListViewModel = viewModel()
 
     var user: User? by remember { mutableStateOf(null) }
     LaunchedEffect(Unit) { // ici on est dans un scope "suspend"
@@ -110,7 +111,7 @@ fun App(modifier: Modifier = Modifier) {
             entryProvider = entryProvider {
                 entry<ListNavScreen> {
                     ListScreen(
-                        viewModel = viewModel { TaskListViewModel() },
+                        viewModel = taskListViewModel,
                         onClickItem = { task ->
                             backStack.add(DetailNavScreen(task))
                         }
@@ -119,12 +120,16 @@ fun App(modifier: Modifier = Modifier) {
                 entry<DetailNavScreen> { key ->
                     DetailScreen(
                         task = key.task,
-                        onOkClick = {
+                        onOkClick = { updatedTask ->
+                            if (updatedTask != key.task) {
+                                taskListViewModel.update(updatedTask)
+                            }
                             backStack.removeLastOrNull()
                         }
                     )
                 }
             }
         )
+
     }
 }
