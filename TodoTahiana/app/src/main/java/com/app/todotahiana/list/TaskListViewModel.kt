@@ -115,4 +115,33 @@ class TaskListViewModel : ViewModel() {
             }
         }
     }
+
+    fun toggleComplete(task: Task) {
+        viewModelScope.launch {
+            try {
+                val newCompleted = !task.isCompleted
+                val response = if (newCompleted) {
+                    webService.close(task.id)
+                } else {
+                    webService.reopen(task.id)
+                }
+                if (!response.isSuccessful) {
+                    val message = "Erreur ${response.code()}: ${response.raw()}"
+                    Log.e("Network", message)
+                    tasksStateFlow.value = TaskListState.Error(message)
+                    return@launch
+                }
+
+                val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list.orEmpty()
+                val updatedList = currentList.map {
+                    if (it.id == task.id) it.copy(isCompleted = newCompleted) else it
+                }
+                tasksStateFlow.value = TaskListState.Success(updatedList)
+            } catch (e: Exception) {
+                val message = e.message ?: "Erreur réseau"
+                Log.e("Network", message, e)
+                tasksStateFlow.value = TaskListState.Error(message)
+            }
+        }
+    }
 }

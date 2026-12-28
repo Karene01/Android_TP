@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import com.app.todotahiana.list.TaskListState
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.text.style.TextDecoration
 
 @Composable
 fun ListScreen(
@@ -84,6 +86,7 @@ fun ListScreen(
                 modifier = modifier,
                 onClickItem = onClickItem,
                 onDeleteItem = { task -> viewModel.delete(task) },
+                onToggleComplete = { task -> viewModel.toggleComplete(task) },
                 onAddClick = {
                     val newItem = Task(
                         id = UUID.randomUUID().toString(),
@@ -102,6 +105,7 @@ fun TaskList(
     modifier: Modifier = Modifier,
     onClickItem: (Task) -> Unit = {},
     onDeleteItem: (Task) -> Unit = {},
+    onToggleComplete: (Task) -> Unit = {},
     onAddClick: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
@@ -139,7 +143,8 @@ fun TaskList(
                 TaskItem(
                     item = task,
                     onClick = onClickItem,
-                    onDelete = { onDeleteItem(task) }
+                    onDelete = { onDeleteItem(task) },
+                    onToggleComplete = { onToggleComplete(task) }
                 )
             }
         }
@@ -152,6 +157,7 @@ private fun TaskItem(
     item: Task,
     onClick: (Task) -> Unit,
     onDelete: () -> Unit,
+    onToggleComplete: () -> Unit = {},
 ) {
     Row(
         modifier = modifier
@@ -160,11 +166,16 @@ private fun TaskItem(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Checkbox(
+            checked = item.isCompleted,
+            onCheckedChange = { onToggleComplete() }
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
                 fontSize = 18.sp,
-                color = Color.Blue
+                color = if (item.isCompleted) Color.Gray else Color.Blue,
+                textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null
             )
             Text(
                 text = item.description,

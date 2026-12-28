@@ -10,5 +10,7 @@ data class Task(
     @SerialName("content")
     val title: String,
     @SerialName("description")
-    val description: String = "Description!"
+    val description: String = "Description!",
+    @SerialName("checked")
+    val isCompleted: Boolean = false
 ) : JavaSerializable

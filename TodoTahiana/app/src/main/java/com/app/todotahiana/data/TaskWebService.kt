@@ -29,4 +29,10 @@ interface TasksWebService {
 
     @DELETE("/api/v1/tasks/{id}")
     suspend fun delete(@Path("id") id: String): Response<Unit>
+
+    @POST("/api/v1/tasks/{id}/close")
+    suspend fun close(@Path("id") id: String): Response<Unit>
+
+    @POST("/api/v1/tasks/{id}/reopen")
+    suspend fun reopen(@Path("id") id: String): Response<Unit>
 }
