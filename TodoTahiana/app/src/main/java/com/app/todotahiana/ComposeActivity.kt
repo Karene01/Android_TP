@@ -26,6 +26,15 @@ import androidx.navigation3.ui.NavDisplay
 import com.app.todotahiana.list.Task
 import com.app.todotahiana.ui.theme.TodoTahianaTheme
 import kotlinx.serialization.Serializable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
+import com.app.todotahiana.data.Api
+import com.app.todotahiana.data.User
 
 class ComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,16 +56,30 @@ data class DetailNavScreen(val task: Task) : NavKey
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App() {
+fun App(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     // on créé notre historique de navigation avec la liste comme écran initial
     val backStack = rememberNavBackStack(ListNavScreen)
 
+    var user: User? by remember { mutableStateOf(null) }
+    LaunchedEffect(Unit) { // ici on est dans un scope "suspend"
+        // Ici on ne va pas gérer les cas d'erreur donc on force le crash avec "!!"
+        user = Api.userWebService.fetchUser().body()!!
+    }
+
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Mes tâches") },
+                title = {
+                    Column {
+                        Text("Mes tâches")
+                        Text(
+                            text = user?.name ?: "Chargement...",
+                            fontSize = 14.sp
+                        )
+                    }
+                },
                 actions = {
                     IconButton(onClick = {
                         val intent = Intent(context, MainActivity::class.java)
