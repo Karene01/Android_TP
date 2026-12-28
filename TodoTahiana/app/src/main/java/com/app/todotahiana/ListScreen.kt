@@ -20,17 +20,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.todotahiana.list.Task
+import com.app.todotahiana.list.TaskListViewModel
 import com.app.todotahiana.ui.theme.TodoTahianaTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -38,15 +37,34 @@ import java.util.UUID
 @Composable
 fun ListScreen(
     modifier: Modifier = Modifier,
-    onClickItem: (Task) -> Unit = {}
+    viewModel: TaskListViewModel,
+    onClickItem: (Task) -> Unit = {},
 ) {
-    var items by remember {
-        mutableStateOf(
-            List(100) { index ->
-                Task(id = "id_$index", title = "Task $index")
-            }
-        )
-    }
+    val state by viewModel.tasksStateFlow.collectAsStateWithLifecycle()
+
+    TaskList(
+        items = state,
+        modifier = modifier,
+        onClickItem = onClickItem,
+        onDeleteItem = { task -> viewModel.delete(task) },
+        onAddClick = {
+            val newItem = Task(
+                id = UUID.randomUUID().toString(),
+                title = "Item #${state.size}"
+            )
+            viewModel.create(newItem)
+        }
+    )
+}
+
+@Composable
+fun TaskList(
+    items: List<Task>,
+    modifier: Modifier = Modifier,
+    onClickItem: (Task) -> Unit = {},
+    onDeleteItem: (Task) -> Unit = {},
+    onAddClick: () -> Unit = {},
+) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -55,13 +73,11 @@ fun ListScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    val newItem = Task(
-                        id = UUID.randomUUID().toString(),
-                        title = "Item #${items.size}"
-                    )
-                    items = items + newItem
-                    coroutineScope.launch {
-                        listState.animateScrollToItem(items.size - 1)
+                    onAddClick()
+                    if (items.isNotEmpty()) {
+                        coroutineScope.launch {
+                            listState.animateScrollToItem(items.lastIndex)
+                        }
                     }
                 }
             ) {
@@ -84,7 +100,7 @@ fun ListScreen(
                 TaskItem(
                     item = task,
                     onClick = onClickItem,
-                    onDelete = { items = items - task }
+                    onDelete = { onDeleteItem(task) }
                 )
             }
         }
@@ -128,9 +144,13 @@ private fun TaskItem(
 
 @Preview(showBackground = true)
 @Composable
-fun ListPreview() {
+fun TaskListPreview() {
     TodoTahianaTheme {
-        ListScreen()
+        TaskList(
+            items = List(10) { index ->
+                Task(id = "id_$index", title = "Task $index")
+            }
+        )
     }
 }
 

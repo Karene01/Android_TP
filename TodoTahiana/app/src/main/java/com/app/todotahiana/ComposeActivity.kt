@@ -35,6 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
 import com.app.todotahiana.data.Api
 import com.app.todotahiana.data.User
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import com.app.todotahiana.list.TaskListViewModel
 
 class ComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,11 +103,15 @@ fun App(modifier: Modifier = Modifier) {
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
             backStack = backStack,
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator()
+            ),
             entryProvider = entryProvider {
                 entry<ListNavScreen> {
                     ListScreen(
+                        viewModel = viewModel { TaskListViewModel() },
                         onClickItem = { task ->
-                            // Pour naviguer vers l'écran détail, on l'ajoute à l'historique:
                             backStack.add(DetailNavScreen(task))
                         }
                     )
