@@ -33,6 +33,10 @@ import com.app.todotahiana.list.TaskListViewModel
 import com.app.todotahiana.ui.theme.TodoTahianaTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import com.app.todotahiana.list.TaskListState
 
 @Composable
 fun ListScreen(
@@ -42,19 +46,54 @@ fun ListScreen(
 ) {
     val state by viewModel.tasksStateFlow.collectAsStateWithLifecycle()
 
-    TaskList(
-        items = state,
-        modifier = modifier,
-        onClickItem = onClickItem,
-        onDeleteItem = { task -> viewModel.delete(task) },
-        onAddClick = {
-            val newItem = Task(
-                id = UUID.randomUUID().toString(),
-                title = "Item #${state.size}"
-            )
-            viewModel.create(newItem)
+    when (val currentState = state) {
+        is TaskListState.Loading -> {
+            Box(
+                modifier = modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
         }
-    )
+
+        is TaskListState.Error -> {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = currentState.message,
+                        color = Color.Red
+                    )
+                    Button(onClick = { viewModel.refresh() }) {
+                        Text("Réessayer")
+                    }
+                }
+            }
+        }
+
+        is TaskListState.Success -> {
+            TaskList(
+                items = currentState.list,
+                modifier = modifier,
+                onClickItem = onClickItem,
+                onDeleteItem = { task -> viewModel.delete(task) },
+                onAddClick = {
+                    val newItem = Task(
+                        id = UUID.randomUUID().toString(),
+                        title = "Item #${currentState.list.size}"
+                    )
+                    viewModel.create(newItem)
+                }
+            )
+        }
+    }
 }
 
 @Composable

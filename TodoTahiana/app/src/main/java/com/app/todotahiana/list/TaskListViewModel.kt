@@ -7,10 +7,16 @@ import com.app.todotahiana.data.Api
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+sealed class TaskListState {
+    data object Loading : TaskListState()
+    data class Success(val list: List<Task>) : TaskListState()
+    data class Error(val message: String) : TaskListState()
+}
+
 class TaskListViewModel : ViewModel() {
     private val webService = Api.tasksWebService
 
-    val tasksStateFlow = MutableStateFlow<List<Task>>(emptyList())
+    val tasksStateFlow = MutableStateFlow<TaskListState>(TaskListState.Loading)
 
     init {
         refresh()
@@ -18,54 +24,91 @@ class TaskListViewModel : ViewModel() {
 
     fun refresh() {
         viewModelScope.launch {
-            val response = webService.fetchTasks() // Call HTTP (opération longue)
-            if (!response.isSuccessful) { // à cette ligne, on a reçu la réponse de l'API
-                Log.e("Network", "Error: ${response.message()}")
-                return@launch
+            tasksStateFlow.value = TaskListState.Loading
+            kotlinx.coroutines.delay(2000)
+            try {
+                val response = webService.fetchTasks()
+                if (!response.isSuccessful) {
+                    val message = "Erreur ${response.code()}: ${response.message()}"
+                    Log.e("Network", message)
+                    tasksStateFlow.value = TaskListState.Error(message)
+                    return@launch
+                }
+                val fetchedTasks = response.body()!!.results
+                tasksStateFlow.value = TaskListState.Success(fetchedTasks)
+            } catch (e: Exception) {
+                val message = e.message ?: "Erreur réseau"
+                Log.e("Network", message, e)
+                tasksStateFlow.value = TaskListState.Error(message)
             }
-            val fetchedTasks = response.body()!!.results // si tu as gardé Response<List<Task>> dans TasksWebService, enlève ".results"
-            tasksStateFlow.value = fetchedTasks // on modifie le flow, ce qui déclenche ses observers
         }
     }
 
     fun create(task: Task) {
         viewModelScope.launch {
-            val response = webService.create(task)
-            if (!response.isSuccessful) {
-                Log.e("Network", "Error: ${response.raw()}")
-                return@launch
-            }
+            val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list ?: return@launch
+            try {
+                val response = webService.create(task)
+                if (!response.isSuccessful) {
+                    val message = "Erreur ${response.code()}: ${response.raw()}"
+                    Log.e("Network", message)
+                    tasksStateFlow.value = TaskListState.Error(message)
+                    return@launch
+                }
 
-            val createdTask = response.body()!!
-            tasksStateFlow.value = tasksStateFlow.value + createdTask
+                val createdTask = response.body()!!
+                tasksStateFlow.value = TaskListState.Success(currentList + createdTask)
+            } catch (e: Exception) {
+                val message = e.message ?: "Erreur réseau"
+                Log.e("Network", message, e)
+                tasksStateFlow.value = TaskListState.Error(message)
+            }
         }
     }
 
     fun update(task: Task) {
         viewModelScope.launch {
-            val response = webService.update(task)
-            if (!response.isSuccessful) {
-                Log.e("Network", "Error: ${response.raw()}")
-                return@launch
-            }
+            val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list ?: return@launch
+            try {
+                val response = webService.update(task)
+                if (!response.isSuccessful) {
+                    val message = "Erreur ${response.code()}: ${response.raw()}"
+                    Log.e("Network", message)
+                    tasksStateFlow.value = TaskListState.Error(message)
+                    return@launch
+                }
 
-            val updatedTask = response.body()!!
-            val updatedList = tasksStateFlow.value.map {
-                if (it.id == updatedTask.id) updatedTask else it
+                val updatedTask = response.body()!!
+                val updatedList = currentList.map {
+                    if (it.id == updatedTask.id) updatedTask else it
+                }
+                tasksStateFlow.value = TaskListState.Success(updatedList)
+            } catch (e: Exception) {
+                val message = e.message ?: "Erreur réseau"
+                Log.e("Network", message, e)
+                tasksStateFlow.value = TaskListState.Error(message)
             }
-            tasksStateFlow.value = updatedList
         }
     }
 
     fun delete(task: Task) {
         viewModelScope.launch {
-            val response = webService.delete(task.id)
-            if (!response.isSuccessful) {
-                Log.e("Network", "Error: ${response.raw()}")
-                return@launch
-            }
+            val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list ?: return@launch
+            try {
+                val response = webService.delete(task.id)
+                if (!response.isSuccessful) {
+                    val message = "Erreur ${response.code()}: ${response.raw()}"
+                    Log.e("Network", message)
+                    tasksStateFlow.value = TaskListState.Error(message)
+                    return@launch
+                }
 
-            tasksStateFlow.value = tasksStateFlow.value - task
+                tasksStateFlow.value = TaskListState.Success(currentList - task)
+            } catch (e: Exception) {
+                val message = e.message ?: "Erreur réseau"
+                Log.e("Network", message, e)
+                tasksStateFlow.value = TaskListState.Error(message)
+            }
         }
     }
 }
