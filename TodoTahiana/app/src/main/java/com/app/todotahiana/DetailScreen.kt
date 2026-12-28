@@ -17,10 +17,11 @@ import com.app.todotahiana.ui.theme.TodoTahianaTheme
 @Composable
 fun DetailScreen(
     task: Task,
+    modifier: Modifier = Modifier,
     onOkClick: () -> Unit = {}
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

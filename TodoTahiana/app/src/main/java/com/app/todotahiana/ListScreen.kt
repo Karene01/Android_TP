@@ -37,6 +37,7 @@ import java.util.UUID
 
 @Composable
 fun ListScreen(
+    modifier: Modifier = Modifier,
     onClickItem: (Task) -> Unit = {}
 ) {
     var items by remember {
@@ -50,7 +51,7 @@ fun ListScreen(
     val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -80,37 +81,47 @@ fun ListScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(items, key = { it.id }) { task ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onClickItem(task) },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = task.title,
-                            fontSize = 18.sp,
-                            color = Color.Blue
-                        )
-                        Text(
-                            text = task.description,
-                            fontSize = 14.sp,
-                            color = Color.Gray
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            items = items - task
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Supprimer"
-                        )
-                    }
-                }
+                TaskItem(
+                    item = task,
+                    onClick = onClickItem,
+                    onDelete = { items = items - task }
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun TaskItem(
+    modifier: Modifier = Modifier,
+    item: Task,
+    onClick: (Task) -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onClick(item) },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                fontSize = 18.sp,
+                color = Color.Blue
+            )
+            Text(
+                text = item.description,
+                fontSize = 14.sp,
+                color = Color.Gray
+            )
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "Supprimer"
+            )
         }
     }
 }
@@ -120,5 +131,21 @@ fun ListScreen(
 fun ListPreview() {
     TodoTahianaTheme {
         ListScreen()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun TaskItemPreview() {
+    TodoTahianaTheme {
+        TaskItem(
+            item = Task(
+                id = "1",
+                title = "Task 1",
+                description = "Description de la tâche"
+            ),
+            onClick = {},
+            onDelete = {}
+        )
     }
 }
