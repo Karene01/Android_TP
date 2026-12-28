@@ -57,6 +57,8 @@ class TaskListViewModel : ViewModel() {
                 }
 
                 val createdTask = response.body()!!
+                val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list.orEmpty()
+                tasksStateFlow.value = TaskListState.Success(currentList + createdTask)
                 tasksStateFlow.value = TaskListState.Success(currentList + createdTask)
             } catch (e: Exception) {
                 val message = e.message ?: "Erreur réseau"
@@ -79,6 +81,7 @@ class TaskListViewModel : ViewModel() {
                 }
 
                 val updatedTask = response.body()!!
+                val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list.orEmpty()
                 val updatedList = currentList.map {
                     if (it.id == updatedTask.id) updatedTask else it
                 }
@@ -93,7 +96,8 @@ class TaskListViewModel : ViewModel() {
 
     fun delete(task: Task) {
         viewModelScope.launch {
-            val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list ?: return@launch
+            val currentList = (tasksStateFlow.value as? TaskListState.Success)?.list.orEmpty()
+            tasksStateFlow.value = TaskListState.Success(currentList - task)
             try {
                 val response = webService.delete(task.id)
                 if (!response.isSuccessful) {

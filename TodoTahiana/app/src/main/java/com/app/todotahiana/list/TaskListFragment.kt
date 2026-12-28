@@ -5,25 +5,27 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
 import androidx.fragment.app.replace
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.app.todotahiana.R
 import com.app.todotahiana.databinding.FragmentTaskListBinding
 import com.app.todotahiana.detail.DetailFragment
+import kotlinx.coroutines.launch
 
 class TaskListFragment : Fragment() {
     private var _binding: FragmentTaskListBinding? = null
     private val binding get() = _binding!!
 
-    private var taskList = List(100) { index ->
-        Task(id = "id_$index", title = "Task $index")
-    }
+    private val viewModel: TaskListViewModel by viewModels()
+    private var skipNextRefresh = false
 
     private val adapterListener: TaskListListener = object : TaskListListener {
         override fun onClickDelete(task: Task) {
-            taskList = taskList - task
-            refreshAdapter()
+            viewModel.delete(task)
         }
 
         override fun onClickEdit(task: Task) {
@@ -59,28 +61,33 @@ class TaskListFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val savedTasks = savedInstanceState?.getSerializable(TASK_LIST_KEY) as? List<Task>
-        if (savedTasks != null) {
-            taskList = savedTasks
-        }
         binding.taskList.adapter = adapter
-        refreshAdapter()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.tasksStateFlow.collect { state ->
+                when (state) {
+                    is TaskListState.Success -> adapter.submitList(state.list)
+                    is TaskListState.Error -> {
+                        Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
+                    }
+                    is TaskListState.Loading -> Unit
+                }
+            }
+        }
 
         parentFragmentManager.setFragmentResultListener(
             DetailFragment.REQUEST_KEY,
             viewLifecycleOwner
         ) { _, bundle ->
-            val task = bundle.getSerializable(DetailFragment.RESULT_KEY) as Task?
+            val task = bundle.getSerializable(DetailFragment.RESULT_KEY) as? Task
             if (task != null) {
-                val isExistingTask = taskList.any { it.id == task.id }
+                skipNextRefresh = true
+                val currentList = (viewModel.tasksStateFlow.value as? TaskListState.Success)?.list.orEmpty()
+                val isExistingTask = currentList.any { it.id == task.id }
                 if (isExistingTask) {
-                    taskList = taskList.map { if (it.id == task.id) task else it }
-                    refreshAdapter()
+                    viewModel.update(task)
                 } else {
-                    taskList = taskList + task
-                    adapter.submitList(taskList) {
-                        binding.taskList.smoothScrollToPosition(taskList.lastIndex)
-                    }
+                    viewModel.create(task)
                 }
             }
         }
@@ -93,21 +100,17 @@ class TaskListFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (skipNextRefresh) {
+            skipNextRefresh = false
+        } else {
+            viewModel.refresh()
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-    }
-
-    private fun refreshAdapter() {
-        adapter.submitList(taskList)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putSerializable(TASK_LIST_KEY, ArrayList(taskList))
-    }
-
-    companion object {
-        private const val TASK_LIST_KEY = "task_list_key"
     }
 }
